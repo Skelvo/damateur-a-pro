@@ -298,7 +298,7 @@ function ladder(){const cfg=SP[U.sp],now=Date.now();
     return`<button class="lvl${c?"":" zero"}" data-act="lv" data-lv="${l}" aria-pressed="${U.lv===l}"><span class="bars">${bars}</span><span>${esc(cfg.lv[l])}<em>${c?c+" match"+(c>1?"s":""):(cfg.feeds[l]&&FEED[U.sp+l]&&FEED[U.sp+l].ok===false?"Hors ligne":"—")}</em></span></button>`};
   return`<div class="ladder" id="ladder"><div class="tier"><small>Tous</small><div><button class="lvl star" data-act="lv" data-lv="-1" aria-pressed="${U.lv<0}">${ic("fire")}<span>À la une<em>Prochains</em></span></button></div></div>
     ${cfg.tiers.map(([t,ix])=>[t,ix.filter(l=>cfg.feeds[l])]).filter(([,ix])=>ix.length).map(([t,ix])=>`<div class="tier"><small>${t}</small><div>${ix.map(chip).join("")}</div></div>`).join("")}</div>`}
-function viewMatches(){setTimeout(crowdCounts,0);const cfg=SP[U.sp];let h=liveBar()+adventBar()+`<div class="sbar sbar5"><button style="--c:#ffd23f" data-act="sp" data-sp="all" aria-pressed="${U.sp==="all"}"><span class="ball allb">🔥</span><span>Tout</span></button>${Object.entries(SP).map(([k,s])=>`<button style="--c:${s.c}" data-act="sp" data-sp="${k}" aria-pressed="${U.sp===k}">${ballArt(k,"ball")}<span>${{foot:"Foot",basket:"NBA",tennis:"Tennis",rugby:"Rugby"}[k]||s.n}</span></button>`).join("")}</div>`;
+function viewMatches(){setTimeout(crowdCounts,0);const cfg=SP[U.sp];let h=liveBar()+adventBar()+wrapBar()+`<div class="sbar sbar5"><button style="--c:#ffd23f" data-act="sp" data-sp="all" aria-pressed="${U.sp==="all"}"><span class="ball allb">🔥</span><span>Tout</span></button>${Object.entries(SP).map(([k,s])=>`<button style="--c:${s.c}" data-act="sp" data-sp="${k}" aria-pressed="${U.sp===k}">${ballArt(k,"ball")}<span>${{foot:"Foot",basket:"NBA",tennis:"Tennis",rugby:"Rugby"}[k]||s.n}</span></button>`).join("")}</div>`;
   if(U.ev){const e=EVENTS.find(x=>x.id===U.ev);if(e)return h+viewEvent(e)+foot();U.ev=null}
   if(U.sp==="all")return h+todayRow()+viewAll()+foot();
   h+=todayRow()+ladder();
@@ -833,6 +833,9 @@ document.addEventListener("click",e=>{const t=e.target.closest("[data-act]");if(
     case"sp":U.sp=d.sp;U.lv=-1;U.dep="";U.ev=null;render();if(SP[d.sp])loadSport(d.sp);break;
     case"lv":U.lv=+d.lv;render();break;
     case"open":if(U.open==="live")U.back="live";U.dtab="p";openDetail(d.mid);break;
+    case"wrap":U.wrapI=0;U.wrapD=wrapData();U.open="wrap";layer(viewWrap());break;
+    case"wrapnext":if(e.target.closest("[data-act=wrapshare],.x"))break;{const n=wrapSlides(U.wrapD).length;if((U.wrapI||0)<n-1){U.wrapI=(U.wrapI||0)+1;layer(viewWrap())}}break;
+    case"wrapshare":wrapShare();break;
     case"advent":U.open="advent";layer(viewAdvent());loadAdvent(true);break;
     case"advopen":adventOpen();break;
     case"live":U.open="live";U.lvi=0;U.lvAnim=0;layer(viewLive());U.lvAnim=1;break;
@@ -1230,6 +1233,47 @@ async function adventOpen(){const b=document.querySelector(".advd.today");if(b){
     if(typeof j.bal==="number"){S.bal=j.bal;S.peak=Math.max(S.peak||0,j.bal)}else if(!j.already){S.bal+=j.amount;S.peak=Math.max(S.peak||0,S.bal)}saveLocal();{const e=$("#bal");if(e)e.textContent=tok(S.bal)}
     setTimeout(()=>{layer(viewAdvent());if(!j.already){confetti();toast(`🎁 Case ${j.day} : <b>+${tok(j.amount)} jetons</b>${j.gift==="noel"?" et le <b>pack de Noël</b> débloqué 🎅":""}`,"win");bump()}},500)}
   catch(e){toast(e&&e.code==="closed"?"Le calendrier est fermé.":"Pas de connexion, réessaie.","bad");layer(viewAdvent())}}
+
+/* ---------- Wrapped : « ton année sur Tribune » (du 3 décembre au 15 janvier), en slides façon story + image à partager ---------- */
+const wrapOn=()=>{const d=parisYmd(),m=+d.slice(5,7),j=+d.slice(8);return(m===12&&j>=3)||(m===1&&j<=15)};
+const NOTEAM=/^(oui|non|nul|match nul|plus de|moins de|\d|les deux|aucun|1er|2e|exact)/i;
+function wrapData(){const B=S.bets.filter(b=>["won","lost","cashed"].includes(b.st)),W=B.filter(b=>b.st==="won");
+  const net=B.reduce((a,b)=>a+(b.st==="lost"?-b.stake:(b.pay||0)-b.stake),0),tm={},sp={};
+  for(const b of B)for(const L of b.legs){sp[L.sp]=(sp[L.sp]||0)+1;if(L.l&&!NOTEAM.test(L.l)&&!/:/.test(L.l))tm[L.l]=(tm[L.l]||0)+1}
+  const best=W.slice().sort((a,b)=>b.odds-a.odds)[0],big=W.slice().sort((a,b)=>((b.pay||0)-b.stake)-((a.pay||0)-a.stake))[0];
+  const cruel=B.filter(b=>b.st==="lost"&&b.legs.length>=2).map(b=>({b,ok:b.legs.filter(L=>L.r==="w").length})).sort((x,y)=>(y.ok/y.b.legs.length)-(x.ok/x.b.legs.length)||y.b.stake*y.b.odds-x.b.stake*x.b.odds)[0];
+  const fav=Object.entries(tm).sort((a,b)=>b[1]-a[1])[0],spf=Object.entries(sp).sort((a,b)=>b[1]-a[1])[0];
+  return{n:B.length,w:W.length,rate:B.length?Math.round(W.length/B.length*100):0,net:Math.round(net),best,big,cruel,fav,sp:spf&&SP[spf[0]]?SP[spf[0]].n:"",lv:myLv()}}
+function wrapBar(){if(!wrapOn()||!S.name||!S.bets.some(b=>["won","lost","cashed"].includes(b.st)))return"";
+  return`<button class="wrapbar" data-act="wrap"><span class="wic">✨</span><span><b>Ton Wrapped Tribune est prêt</b><small>Ta saison en 6 slides, à partager en story</small></span><span class="arr">›</span></button>`}
+function wrapSlides(D){const legsH=b=>b.legs.map(L=>`<div class="wl ${L.r==="w"?"ok":L.r==="l"?"ko":""}"><span>${L.r==="w"?"✓":L.r==="l"?"✕":"·"}</span>${esc(L.l)}</div>`).join("");
+  return[
+   `<div class="wk">Saison 1 · ${esc(S.name)}</div><h2>Ton année<br>sur <em>Tribune</em> ✨</h2><p>On a fouillé dans tes tickets. Prêt ?</p>`,
+   `<div class="wk">Tu as joué</div><div class="wbig">${tok(D.n)}</div><h3>ticket${D.n>1?"s":""}</h3><p><b>${D.rate} %</b> de réussite · ${D.w} gagné${D.w>1?"s":""}${D.sp?` · surtout du <b>${esc(D.sp.toLowerCase())}</b>`:""}</p>`,
+   D.best?`<div class="wk">Ta plus belle cote</div><div class="wbig">×${fr(D.best.odds)}</div><p>${esc(D.best.legs.map(L=>L.l).slice(0,3).join(" + "))}${D.best.legs.length>3?"…":""}</p><p><b>+${tok(Math.round((D.best.pay||0)-D.best.stake))} jetons</b> d’un coup 🔥</p>`:`<div class="wk">Ta plus belle cote</div><h2>Pas encore de ticket gagné…</h2><p>2027 sera la bonne 💪</p>`,
+   D.fav?`<div class="wk">Ton équipe fétiche</div><h2><em>${esc(D.fav[0])}</em></h2><p>Tu l’as pronostiquée <b>${D.fav[1]} fois</b>. Fidélité absolue ❤️</p>`:`<div class="wk">Ton équipe fétiche</div><h2>Tu ne t’attaches à personne</h2><p>Un vrai mercenaire du prono 😏</p>`,
+   D.cruel?`<div class="wk">Ton ticket le plus cruel 😭</div><h3>${D.cruel.ok} sur ${D.cruel.b.legs.length}…</h3><div class="wlegs">${legsH(D.cruel.b)}</div><p>On n’en parle plus. Promis.</p>`:`<div class="wk">Ton ticket le plus cruel</div><h2>Aucun !</h2><p>Soit t’es très fort, soit tu joues prudent 😏</p>`,
+   `<div class="wk">Ton bilan</div><div class="wbig ${D.net>=0?"pos":"neg"}">${D.net>=0?"+":"−"}${tok(Math.abs(D.net))}</div><h3>jetons</h3><p>Niveau <b>${D.lv.lvl}</b> · ${esc(D.lv.tier)}</p><button class="btn gold wide" data-act="wrapshare">📲 Partager mon Wrapped</button>`]}
+function viewWrap(){const D=U.wrapD||(U.wrapD=wrapData()),L=wrapSlides(D),i=Math.min(U.wrapI||0,L.length-1);
+  return`<div class="wrapv" data-act="wrapnext"><div class="wprog">${L.map((_,k)=>`<i class="${k<i?"done":k===i?"cur":""}"></i>`).join("")}</div><button class="x" data-act="close" aria-label="Fermer">${ic("x")}</button>
+    <div class="wslide s${i}" key="${i}">${L[i]}</div><small class="whint">${i<L.length-1?"Touche pour continuer":""}</small></div>`}
+async function wrapImage(D){const W=1080,H=1920,cv=document.createElement("canvas");cv.width=W;cv.height=H;const c=cv.getContext("2d");
+  const g=c.createLinearGradient(0,0,W,H);g.addColorStop(0,"#0b3d26");g.addColorStop(.55,"#05120c");g.addColorStop(1,"#3a2a05");c.fillStyle=g;c.fillRect(0,0,W,H);
+  const glow=(x,y,r,col)=>{const r2=c.createRadialGradient(x,y,0,x,y,r);r2.addColorStop(0,col);r2.addColorStop(1,"rgba(0,0,0,0)");c.fillStyle=r2;c.fillRect(0,0,W,H)};glow(900,200,700,"rgba(255,210,63,.25)");glow(150,1500,700,"rgba(53,208,127,.3)");
+  const logo=await loadImg("logo-tribune.png?v=2");if(logo){const lw=240;c.drawImage(logo,(W-lw)/2,110,lw,lw*logo.height/logo.width)}
+  c.textAlign="center";c.fillStyle="#9fb2a8";c.font='700 40px Barlow';c.fillText(`${(S.name||"").toUpperCase()} · MON ANNÉE TRIBUNE`,W/2,330);
+  c.fillStyle="#fff";c.font='800 130px "Barlow Condensed"';c.fillText("WRAPPED ✨",W/2,480);
+  const T=[["TICKETS",tok(D.n)],["RÉUSSITE",D.rate+" %"],["PLUS BELLE COTE",D.best?"×"+fr(D.best.odds):"—"],["BILAN",(D.net>=0?"+":"−")+tok(Math.abs(D.net))]];
+  T.forEach(([k,v],i)=>{const x=80+(i%2)*470,y=580+Math.floor(i/2)*300;c.fillStyle="rgba(255,255,255,.08)";c.beginPath();c.roundRect(x,y,450,270,36);c.fill();
+    c.fillStyle="#9fb2a8";c.font='700 34px Barlow';c.fillText(k,x+225,y+80);c.fillStyle=i===3?(D.net>=0?"#35d07f":"#ff5a5f"):i===2?"#ffd23f":"#fff";c.font='800 110px "Barlow Condensed"';c.fillText(v,x+225,y+210)});
+  c.fillStyle="#9fb2a8";c.font='700 36px Barlow';c.fillText("ÉQUIPE FÉTICHE",W/2,1290);c.fillStyle="#fff";c.font='800 90px "Barlow Condensed"';c.fillText(D.fav?D.fav[0].toUpperCase().slice(0,22):"AUCUNE 😏",W/2,1390);
+  c.fillStyle="#ffd23f";c.font='800 56px "Barlow Condensed"';c.fillText(`NIVEAU ${D.lv.lvl} · ${String(D.lv.tier).toUpperCase()}`,W/2,1520);
+  c.fillStyle="#e8efe9";c.font='800 60px "Barlow Condensed"';c.fillText("ET TOI, TON WRAPPED ? 😏",W/2,1700);
+  c.fillStyle="#35d07f";c.font='700 34px Barlow';c.fillText((location.host+location.pathname.replace(/index\.html$/,"")).replace(/\/$/,""),W/2,1770);
+  return await new Promise(ok=>cv.toBlob(ok,"image/png"))}
+async function wrapShare(){toast("Préparation de l’image…");try{const blob=await wrapImage(U.wrapD||wrapData()),file=new File([blob],"mon-wrapped-tribune.png",{type:"image/png"});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],text:"Mon année sur Tribune ✨"})}catch(e){}return}
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="mon-wrapped-tribune.png";document.body.appendChild(a);a.click();a.remove();toast("Image enregistrée.","win")}catch(e){toast("Impossible de créer l’image.","bad")}}
 /* ---------- écran « En direct » : mes matchs en cours, l'état de mes tickets et le fil du match ---------- */
 function liveMatches(){const ids=new Set();for(const b of S.bets)if(b.st==="open")for(const L of b.legs)if(!L.r)ids.add(L.mid);
   return[...ids].map(id=>findMatch(id)).filter(m=>m&&(status(m)==="live"||(ghostLive(m)&&!ghostLive(m).done))).sort((a,b)=>a.t-b.t)}
@@ -2985,7 +3029,7 @@ async function transferIn(){const code=($("#x-code").value||"").trim(),err=$("#x
 /* ---------- version ----------
    Numéro affiché à côté du titre. version.txt (même numéro) permet à une app restée ouverte
    de voir qu'une mise à jour est sortie et de proposer de recharger. */
-const VERSION="3.35";
+const VERSION="3.36";
 function showVersion(){const v=$("#ver");if(!v)return;v.textContent="v"+VERSION;let last="";try{last=localStorage.getItem("dap.ver")||""}catch(e){}
   if(last&&last!==VERSION){v.classList.add("new");toast(`Mise à jour installée : version ${VERSION}`,"win");setTimeout(()=>v.classList.remove("new"),6000)}
   try{localStorage.setItem("dap.ver",VERSION)}catch(e){}}
