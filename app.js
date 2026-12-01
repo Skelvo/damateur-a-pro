@@ -1227,7 +1227,7 @@ function viewAdvent(){const x=`<button class="x" data-act="close" aria-label="Fe
   return h+`</div>`}
 async function adventOpen(){const b=document.querySelector(".advd.today");if(b){b.classList.add("opening");b.disabled=true}
   try{const j=await api("advent_open",{});if(j.error)throw j;U.adv=U.adv||{opened:{}};U.adv.opened={...(U.adv.opened||{}),[j.day]:j.amount};
-    if(typeof j.bal==="number"){S.bal=j.bal;S.peak=Math.max(S.peak||0,j.bal);saveLocal();const e=$("#bal");if(e)e.textContent=tok(S.bal)}
+    if(typeof j.bal==="number"){S.bal=j.bal;S.peak=Math.max(S.peak||0,j.bal)}else if(!j.already){S.bal+=j.amount;S.peak=Math.max(S.peak||0,S.bal)}saveLocal();{const e=$("#bal");if(e)e.textContent=tok(S.bal)}
     setTimeout(()=>{layer(viewAdvent());if(!j.already){confetti();toast(`🎁 Case ${j.day} : <b>+${tok(j.amount)} jetons</b>${j.gift==="noel"?" et le <b>pack de Noël</b> débloqué 🎅":""}`,"win");bump()}},500)}
   catch(e){toast(e&&e.code==="closed"?"Le calendrier est fermé.":"Pas de connexion, réessaie.","bad");layer(viewAdvent())}}
 /* ---------- écran « En direct » : mes matchs en cours, l'état de mes tickets et le fil du match ---------- */
@@ -2985,7 +2985,7 @@ async function transferIn(){const code=($("#x-code").value||"").trim(),err=$("#x
 /* ---------- version ----------
    Numéro affiché à côté du titre. version.txt (même numéro) permet à une app restée ouverte
    de voir qu'une mise à jour est sortie et de proposer de recharger. */
-const VERSION="3.34";
+const VERSION="3.35";
 function showVersion(){const v=$("#ver");if(!v)return;v.textContent="v"+VERSION;let last="";try{last=localStorage.getItem("dap.ver")||""}catch(e){}
   if(last&&last!==VERSION){v.classList.add("new");toast(`Mise à jour installée : version ${VERSION}`,"win");setTimeout(()=>v.classList.remove("new"),6000)}
   try{localStorage.setItem("dap.ver",VERSION)}catch(e){}}
